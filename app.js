@@ -17,20 +17,20 @@
     });
   });
 })();
-// Floating leaf particles animation
+// Floating leaf particles animation — full page
 (function () {
   var canvas = document.getElementById("leaf-canvas");
   if (!canvas) return;
   var ctx = canvas.getContext("2d");
   function resize() {
-    var hero = canvas.parentElement;
-    canvas.width = hero.offsetWidth;
-    canvas.height = hero.offsetHeight;
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
   }
   resize();
   window.addEventListener("resize", resize);
   var leaves = [];
-  var LEAF_COUNT = 18;
+  var isMobile = window.innerWidth < 768;
+  var LEAF_COUNT = isMobile ? 12 : 24;
   var COLORS = ["#22c55e", "#4ade80", "#86efac", "#16a34a", "#bbf7d0"];
   function createLeaf() {
     return {
