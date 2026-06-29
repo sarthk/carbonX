@@ -994,6 +994,8 @@ brandSelect.addEventListener("change", function () {
   variantGroup.classList.add("hidden");
   mileageGroup.classList.add("hidden");
   kmGroup.classList.add("hidden");
+  var freqGroupB = document.getElementById("usage-freq-group");
+  if (freqGroupB) freqGroupB.classList.add("hidden");
   useActualCheckbox.checked = false;
   actualMileageInput.classList.add("hidden");
   var models = DB[selectedBrand];
@@ -1012,6 +1014,8 @@ modelSelect.addEventListener("change", function () {
   variantSelect.innerHTML = '<option value="" disabled selected>Select variant</option>';
   mileageGroup.classList.add("hidden");
   kmGroup.classList.add("hidden");
+  var freqGroupM = document.getElementById("usage-freq-group");
+  if (freqGroupM) freqGroupM.classList.add("hidden");
   useActualCheckbox.checked = false;
   actualMileageInput.classList.add("hidden");
   var variants = DB[selectedBrand][selectedModel];
@@ -1409,6 +1413,11 @@ var mealSlotItems = {
     // Keyboard navigation
     searchInput.addEventListener("keydown", function (e) {
       var items = dropdown.querySelectorAll(".food-dropdown-item");
+      // Guard: no items (e.g. query matched nothing) — avoid NaN/-1 indexing crash
+      if (!items.length) {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") e.preventDefault();
+        return;
+      }
       var active = dropdown.querySelector(".food-dropdown-item.active");
       var idx = -1;
       if (active) {
@@ -1448,7 +1457,7 @@ function addFoodItem(slotId, foodName, qty) {
   var items = mealSlotItems[slotId];
   for (var i = 0; i < items.length; i++) {
     if (items[i].name === foodName) {
-      items[i].qty += qty;
+      items[i].qty = Math.min(20, items[i].qty + qty);
       renderFoodSlot(slotId);
       updateMealTotal();
       return;
@@ -1809,6 +1818,7 @@ var flightFrom = document.getElementById("flight-from");
 var flightTo = document.getElementById("flight-to");
 var flightAirline = document.getElementById("flight-airline");
 var flightClass = document.getElementById("flight-class");
+var flightMonth = document.getElementById("flight-month");
 var returnYes = document.getElementById("return-yes");
 var returnNo = document.getElementById("return-no");
 var addTripBtn = document.getElementById("add-trip-btn");
@@ -1849,13 +1859,14 @@ function renderTrips() {
     card.className = "trip-card";
     var oneWayCO2 = t.isReturn ? Math.round(t.co2 / 2) : t.co2;
     var retLabel = t.isReturn ? " | Return" : " | One-way";
+    var monthLabel = t.month ? " | " + t.month.toUpperCase() : "";
     var co2Label = t.isReturn
       ? oneWayCO2 + " kg each way | " + t.co2 + " kg total"
       : t.co2 + " kg CO2";
     card.innerHTML =
       '<div class="trip-info">' +
         '<div class="trip-route">' + t.from + " \u2192 " + t.to + "</div>" +
-        '<div class="trip-details">' + t.airline + " | " + t.cls + retLabel + "</div>" +
+        '<div class="trip-details">' + t.airline + " | " + t.cls + monthLabel + retLabel + "</div>" +
       "</div>" +
       '<div class="trip-co2">' + co2Label + "</div>" +
       '<button type="button" class="trip-remove" data-idx="' + i + '">\u00D7</button>';
@@ -1879,12 +1890,13 @@ addTripBtn.addEventListener("click", function () {
   var to = flightTo.value;
   var airline = flightAirline.value || "Other";
   var cls = flightClass.value;
+  var month = flightMonth ? flightMonth.value : "";
   if (!from || !to || from === to) return;
   var co2 = calcFlightCO2(from, to, cls, isReturnTrip);
   trips.push({
     from: from, to: to, airline: airline,
     cls: cls.charAt(0).toUpperCase() + cls.slice(1),
-    isReturn: isReturnTrip, co2: co2
+    month: month, isReturn: isReturnTrip, co2: co2
   });
   renderTrips();
 });
@@ -2203,7 +2215,7 @@ form.addEventListener("submit", function (e) {
     globalBar.style.width = youPctGlobal + "%";
     if (globalMarker) globalMarker.style.left = (GLOBAL_AVG_REAL / percMax * 100) + "%";
     var globalDiff = ((total - GLOBAL_AVG_REAL) / GLOBAL_AVG_REAL * 100).toFixed(0);
-    if (total <= GLOBAL_AVG) {
+    if (total <= GLOBAL_AVG_REAL) {
       globalText.textContent = Math.abs(globalDiff) + "% below avg";
       globalText.style.color = "#16a34a";
     } else {
@@ -2287,7 +2299,14 @@ function getSelectedVehicleLabel() {
   var parts = [];
   if (brand && brand.value) parts.push(brand.value);
   if (model && model.value) parts.push(model.value);
-  if (variant && variant.value) parts.push(variant.value);
+  // variant.value is the array index, not the trim name — resolve the real name
+  if (variant && variant.value !== "") {
+    if (typeof selectedVariant !== "undefined" && selectedVariant && selectedVariant[0]) {
+      parts.push(selectedVariant[0]);
+    } else if (variant.options[variant.selectedIndex]) {
+      parts.push(variant.options[variant.selectedIndex].textContent);
+    }
+  }
   return parts.length ? parts.join(" ") : "Not specified";
 }
 
